@@ -1,3 +1,220 @@
+-- Modo compatible con importadores que ejecutan el archivo como LocalScript.
+-- En LocalScript las piezas se crean localmente en el cliente; para editar el proyecto
+-- de forma permanente, Rustudio debe cargar la rama de Plugin (más abajo).
+if plugin == nil then
+    local Players = game:GetService("Players")
+    local UserInputService = game:GetService("UserInputService")
+    local Workspace = game:GetService("Workspace")
+    local player = Players.LocalPlayer
+    if not player then return end
+    local playerGui = player:WaitForChild("PlayerGui")
+
+    local oldGui = playerGui:FindFirstChild("LION_TOOLKIT_RUNTIME")
+    if oldGui then oldGui:Destroy() end
+
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "LION_TOOLKIT_RUNTIME"
+    gui.ResetOnSpawn = false
+    gui.DisplayOrder = 20
+    gui.Parent = playerGui
+
+    local panel = Instance.new("Frame")
+    panel.Name = "Panel"
+    panel.Size = UDim2.fromOffset(285, 440)
+    panel.Position = UDim2.new(0, 12, 0.2, 0)
+    panel.BackgroundColor3 = Color3.fromRGB(28, 31, 39)
+    panel.BorderSizePixel = 0
+    panel.Parent = gui
+    Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 10)
+
+    local padding = Instance.new("UIPadding")
+    padding.PaddingTop = UDim.new(0, 10)
+    padding.PaddingLeft = UDim.new(0, 10)
+    padding.PaddingRight = UDim.new(0, 10)
+    padding.Parent = panel
+
+    local layout = Instance.new("UIListLayout")
+    layout.Padding = UDim.new(0, 6)
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
+    layout.Parent = panel
+
+    local function makeLabel(text, height, color)
+        local item = Instance.new("TextLabel")
+        item.Size = UDim2.new(1, 0, 0, height or 26)
+        item.BackgroundTransparency = 1
+        item.Text = text
+        item.TextColor3 = color or Color3.fromRGB(235, 238, 245)
+        item.TextXAlignment = Enum.TextXAlignment.Left
+        item.TextWrapped = true
+        item.Font = Enum.Font.GothamSemibold
+        item.TextSize = 13
+        item.Parent = panel
+        return item
+    end
+
+    local status = makeLabel("LION TOOLKIT · modo LocalScript", 32, Color3.fromRGB(110, 190, 255))
+    local function report(text)
+        status.Text = "Estado: " .. text
+    end
+
+    local function makeButton(text, callback)
+        local b = Instance.new("TextButton")
+        b.Size = UDim2.new(1, 0, 0, 32)
+        b.BackgroundColor3 = Color3.fromRGB(55, 105, 175)
+        b.BorderSizePixel = 0
+        b.Text = text
+        b.TextColor3 = Color3.new(1, 1, 1)
+        b.Font = Enum.Font.GothamSemibold
+        b.TextSize = 12
+        b.Parent = panel
+        Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+        b.Activated:Connect(callback)
+        return b
+    end
+
+    local countBox = Instance.new("TextBox")
+    countBox.Size = UDim2.new(1, 0, 0, 32)
+    countBox.BackgroundColor3 = Color3.fromRGB(45, 49, 60)
+    countBox.BorderSizePixel = 0
+    countBox.Text = "10"
+    countBox.PlaceholderText = "Cantidad / etapas"
+    countBox.TextColor3 = Color3.new(1, 1, 1)
+    countBox.Font = Enum.Font.Gotham
+    countBox.TextSize = 13
+    countBox.ClearTextOnFocus = false
+    countBox.Parent = panel
+    Instance.new("UICorner", countBox).CornerRadius = UDim.new(0, 6)
+
+    local function amount(default, min, max)
+        local n = tonumber(countBox.Text) or default
+        return math.clamp(math.floor(n), min, max)
+    end
+
+    local function getOrigin()
+        local camera = Workspace.CurrentCamera
+        if camera then return camera.CFrame.Position + camera.CFrame.LookVector * 24 end
+        local character = player.Character
+        local rootPart = character and character:FindFirstChild("HumanoidRootPart")
+        return rootPart and rootPart.Position + Vector3.new(0, 0, -24) or Vector3.new(0, 8, 0)
+    end
+
+    local function newModel(name)
+        local m = Instance.new("Model")
+        m.Name = name
+        m.Parent = Workspace
+        return m
+    end
+
+    local function makePart(parent, name, size, pos, color)
+        local p = Instance.new("Part")
+        p.Name = name
+        p.Size = size
+        p.Position = pos
+        p.Anchored = true
+        p.TopSurface = Enum.SurfaceType.Smooth
+        p.BottomSurface = Enum.SurfaceType.Smooth
+        p.Material = Enum.Material.SmoothPlastic
+        p.Color = color or Color3.fromRGB(70, 160, 240)
+        p.Parent = parent
+        return p
+    end
+
+    makeLabel("GENERADORES", 22, Color3.fromRGB(110, 190, 255))
+    makeButton("Crear piezas", function()
+        local n = amount(10, 1, 80)
+        local o = getOrigin()
+        local m = newModel("LION_GeneratedParts")
+        for i = 1, n do
+            local x = ((i - 1) % 5) * 5
+            local z = math.floor((i - 1) / 5) * 5
+            makePart(m, "LionPart_" .. i, Vector3.new(4, 4, 4), o + Vector3.new(x, 0, z), Color3.fromHSV((i * 0.11) % 1, 0.65, 1))
+        end
+        report(tostring(n) .. " piezas creadas localmente.")
+    end)
+
+    local function structure(kind)
+        local o = getOrigin()
+        local m = newModel("LION_" .. kind)
+        local wood = Color3.fromRGB(145, 100, 62)
+        local wall = Color3.fromRGB(210, 205, 190)
+        local metal = Color3.fromRGB(105, 120, 140)
+        if kind == "Casa" then
+            makePart(m, "Piso", Vector3.new(24,1,20), o, wood)
+            makePart(m, "ParedTrasera", Vector3.new(24,10,1), o + Vector3.new(0,5,-9.5), wall)
+            makePart(m, "ParedIzquierda", Vector3.new(1,10,20), o + Vector3.new(-11.5,5,0), wall)
+            makePart(m, "ParedDerecha", Vector3.new(1,10,20), o + Vector3.new(11.5,5,0), wall)
+            makePart(m, "FrenteIzquierdo", Vector3.new(8,10,1), o + Vector3.new(-8,5,9.5), wall)
+            makePart(m, "FrenteDerecho", Vector3.new(8,10,1), o + Vector3.new(8,5,9.5), wall)
+            makePart(m, "SobrePuerta", Vector3.new(8,3,1), o + Vector3.new(0,8.5,9.5), wall)
+            makePart(m, "Techo", Vector3.new(26,1,22), o + Vector3.new(0,10.5,0), Color3.fromRGB(155,65,65))
+        elseif kind == "Torre" then
+            for level = 0, 7 do
+                makePart(m, "Plataforma_" .. level, Vector3.new(12,1,12), o + Vector3.new(0,level*5,0), metal)
+                for _, x in ipairs({-5,5}) do
+                    for _, z in ipairs({-5,5}) do
+                        makePart(m, "Pilar_" .. level, Vector3.new(1,4,1), o + Vector3.new(x,level*5+2.5,z), wall)
+                    end
+                end
+            end
+        elseif kind == "Puente" then
+            for i = 0, 11 do
+                makePart(m, "Tramo_" .. i, Vector3.new(6,1,5), o + Vector3.new(0,math.sin(i*0.35)*2,i*5), wood)
+                makePart(m, "BarandaI_" .. i, Vector3.new(1,3,5), o + Vector3.new(-2.8,2,i*5), metal)
+                makePart(m, "BarandaD_" .. i, Vector3.new(1,3,5), o + Vector3.new(2.8,2,i*5), metal)
+            end
+        elseif kind == "Escaleras" then
+            for i = 1, 12 do
+                makePart(m, "Escalon_" .. i, Vector3.new(10,1,3), o + Vector3.new(0,i*1.1,i*2.5), wood)
+            end
+        else
+            for x = -2, 2 do
+                for z = -2, 2 do
+                    makePart(m, "Baldosa_" .. x .. "_" .. z, Vector3.new(8,1,8), o + Vector3.new(x*8,0,z*8), Color3.fromRGB(70+(x+2)*20,145,210))
+                end
+            end
+        end
+        report(kind .. " creada localmente.")
+    end
+
+    makeButton("Generar casa", function() structure("Casa") end)
+    makeButton("Generar torre", function() structure("Torre") end)
+    makeButton("Generar puente", function() structure("Puente") end)
+    makeButton("Generar escaleras", function() structure("Escaleras") end)
+    makeButton("Generar plataforma", function() structure("Plataforma") end)
+
+    makeLabel("OBBY", 22, Color3.fromRGB(110, 190, 255))
+    makeButton("Generar obby completo", function()
+        local stages = amount(10, 2, 40)
+        local o = getOrigin()
+        local m = newModel("LION_OBBY")
+        local colors = {Color3.fromRGB(70,170,255), Color3.fromRGB(90,210,150), Color3.fromRGB(255,190,70), Color3.fromRGB(205,110,245)}
+        makePart(m, "Inicio", Vector3.new(18,1,18), o, Color3.fromRGB(80,210,120))
+        for stage = 1, stages do
+            local z = stage * 18
+            local c = colors[((stage - 1) % #colors) + 1]
+            makePart(m, "Etapa_" .. stage, Vector3.new(12,1,12), o + Vector3.new(0,0,z), c)
+            makePart(m, "Obstaculo_" .. stage, Vector3.new(3,4,3), o + Vector3.new(0,2.5,z-6), Color3.fromRGB(235,75,75))
+            if stage % 3 == 0 then
+                local cp = Instance.new("SpawnLocation")
+                cp.Name = "Checkpoint_" .. stage
+                cp.Size = Vector3.new(7,1,7)
+                cp.Position = o + Vector3.new(0,1,z)
+                cp.Anchored = true
+                cp.Neutral = true
+                cp.Duration = 0
+                cp.Parent = m
+            end
+        end
+        makePart(m, "Final", Vector3.new(18,1,18), o + Vector3.new(0,0,(stages+1)*18), Color3.fromRGB(255,220,70))
+        report("Obby de " .. stages .. " etapas creado localmente.")
+    end)
+
+    makeLabel("NOTA: modo LocalScript = cambios locales del cliente.", 38, Color3.fromRGB(255, 205, 120))
+    makeButton("Cerrar LION TOOLKIT", function() gui:Destroy() end)
+    report("Interfaz LocalScript iniciada.")
+    return
+end
+
 --!strict
 -- LION TOOLKIT | Rustudio Android 1.1.2-r4+
 -- Plugin de editor (NO es LocalScript ni ScreenGui de un juego).
